@@ -1,0 +1,10 @@
+**
+!go.mod
+!go.sum
+!Makefile
+!cmd/
+!cmd/**/*.go
+!internal/
+!internal/**/*.go
+!internal/**/*.sh
+!internal/**/*.sql

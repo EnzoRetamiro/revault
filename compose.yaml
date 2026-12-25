@@ -1,0 +1,8 @@
+# Optional Linux check environment for hosts without a native race toolchain.
+services:
+  checks:
+    build:
+      context: .
+      dockerfile: Dockerfile.checks
+    network_mode: none
+    command: ["make", "lint", "race"]

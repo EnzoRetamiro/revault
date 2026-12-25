@@ -1,0 +1,16 @@
+started_utc=20261225T031732Z
+orders=1000000
+runs=3
+os=Microsoft Windows 11 Home 10.0.26300 64 bits
+cpu_model=12th Gen Intel(R) Core(TM) i5-12450H
+logical_cpus=12
+memory_bytes=34046550016
+docker_os=Docker Desktop
+docker_cpus=12
+docker_memory_bytes=16616529920
+docker_server_version=29.9.3
+postgres_image=postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+postgres_version=17.12-1.pgdg12+1
+git_commit=f353fbccf71e1eaefc4e89dcffc369259fef5c74
+git_dirty=false
+revault_version=revault 0.1.0-dev go1.26.12 windows/amd64 image postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8

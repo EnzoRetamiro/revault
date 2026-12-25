@@ -1,0 +1,112 @@
+{
+  "report_version": 1,
+  "drill_id": "04dbcc7a7d0b34990489b19091700583",
+  "scenario": "healthy",
+  "orders": 1000,
+  "started_at": "2026-12-25T03:20:32.7795315Z",
+  "exit_code": 0,
+  "backup": {
+    "bytes": 32620,
+    "captured_at": "2026-12-25T03:20:32.1040604Z",
+    "age_source": "captured_at",
+    "age_ms": 675.4711
+  },
+  "rto": "5m0s",
+  "rpo": "24h0m0s",
+  "timings": {
+    "provision_ms": 1446.4315,
+    "restore_ms": 248.4292,
+    "validation_ms": 218.2726,
+    "recovery_ms": 1913.1333,
+    "cleanup_ms": 409.5503,
+    "total_ms": 2322.6836
+  },
+  "restore_succeeded": true,
+  "cleanup": "ok",
+  "checks": [
+    {
+      "name": "database",
+      "passed": true,
+      "detail": "true"
+    },
+    {
+      "name": "schema shop",
+      "passed": true,
+      "detail": "true"
+    },
+    {
+      "name": "table shop.customers",
+      "passed": true,
+      "detail": "rows=250 minimum=250"
+    },
+    {
+      "name": "table shop.products",
+      "passed": true,
+      "detail": "rows=50 minimum=50"
+    },
+    {
+      "name": "table shop.inventory",
+      "passed": true,
+      "detail": "rows=50 minimum=50"
+    },
+    {
+      "name": "table shop.orders",
+      "passed": true,
+      "detail": "rows=1000 minimum=1000"
+    },
+    {
+      "name": "table shop.order_items",
+      "passed": true,
+      "detail": "rows=1999 minimum=1999"
+    },
+    {
+      "name": "table shop.payments",
+      "passed": true,
+      "detail": "rows=1000 minimum=1000"
+    },
+    {
+      "name": "relation shop.orders.customer_id -\u003e shop.customers.id",
+      "passed": true,
+      "detail": "orphans=0"
+    },
+    {
+      "name": "relation shop.order_items.order_id -\u003e shop.orders.id",
+      "passed": true,
+      "detail": "orphans=0"
+    },
+    {
+      "name": "relation shop.order_items.product_id -\u003e shop.products.id",
+      "passed": true,
+      "detail": "orphans=0"
+    },
+    {
+      "name": "relation shop.payments.order_id -\u003e shop.orders.id",
+      "passed": true,
+      "detail": "orphans=0"
+    },
+    {
+      "name": "relation shop.inventory.product_id -\u003e shop.products.id",
+      "passed": true,
+      "detail": "orphans=0"
+    },
+    {
+      "name": "orders_have_items",
+      "passed": true,
+      "detail": "true"
+    },
+    {
+      "name": "order_totals_match",
+      "passed": true,
+      "detail": "true"
+    },
+    {
+      "name": "payments_match",
+      "passed": true,
+      "detail": "true"
+    }
+  ],
+  "passed": 16,
+  "failed": 0,
+  "violations": [],
+  "failures": []
+}

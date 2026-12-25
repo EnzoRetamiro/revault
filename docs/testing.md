@@ -8,6 +8,7 @@ The commands below assume the repository root.
 | `make setup build` | Download the YAML dependency, pull PostgreSQL and compile the CLI |
 | `make fmt` | Apply Go formatting |
 | `make lint` | Check formatting and vet all packages, including integration code |
+| `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration ./...` | Run the additional static checks used in CI |
 | `make test` | Unit tests without a live database |
 | `make race` | Unit tests with the Go race detector and a compatible C toolchain |
 | `docker compose run --rm --build checks` | Run lint and race checks under Linux without sharing the Docker socket |

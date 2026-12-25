@@ -139,7 +139,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		c, err := config.Load(path)
 		if err != nil {
 			r = drill.NewReport()
-			r.Fail(2, "configuration", "input", "cannot load policy; check YAML, paths and required fields in docs/configuration.md")
+			r.Fail(2, "configuration", "input", err.Error())
 		} else {
 			r = drill.Verify(ctx, c, "", log)
 		}

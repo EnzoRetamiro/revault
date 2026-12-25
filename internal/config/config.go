@@ -65,16 +65,31 @@ func Defaults() Config {
 
 const maxBytes = 1 << 20
 
+var yamlLine = regexp.MustCompile(`\bline ([0-9]+):`)
+
+// Decoder diagnostics can contain the user's query or other scalar values.
+// Retain the line number and a fixed hint, never the original value.
+func yamlError(err error, hint string) error {
+	if m := yamlLine.FindStringSubmatch(err.Error()); m != nil {
+		return fmt.Errorf("line %s: %s", m[1], hint)
+	}
+	return errors.New(hint)
+}
+
 // Load resolves relative archive paths against the YAML file's directory.
 func Load(path string) (Config, error) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return Config{}, errors.New("expected a readable YAML configuration file")
+	}
 	f, err := os.Open(path)
 	if err != nil {
-		return Config{}, err
+		return Config{}, errors.New("cannot open configuration file")
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil {
-		return Config{}, err
+		return Config{}, errors.New("cannot read configuration file")
 	}
 	if len(data) > maxBytes {
 		return Config{}, errors.New("configuration exceeds 1 MiB")
@@ -82,7 +97,7 @@ func Load(path string) (Config, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
-		return Config{}, fmt.Errorf("expected a YAML document: %w", err)
+		return Config{}, yamlError(err, "expected a valid YAML document")
 	}
 	var extra yaml.Node
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
@@ -97,7 +112,7 @@ func Load(path string) (Config, error) {
 	dec.KnownFields(true)
 	c := Defaults()
 	if err := dec.Decode(&c); err != nil {
-		return Config{}, fmt.Errorf("invalid configuration: %w", err)
+		return Config{}, yamlError(err, "check for unknown or duplicate keys and invalid value types")
 	}
 	if err := c.Validate(); err != nil {
 		return Config{}, err
@@ -105,7 +120,7 @@ func Load(path string) (Config, error) {
 	if !filepath.IsAbs(c.Backup.Path) {
 		c.Backup.Path, err = filepath.Abs(filepath.Join(filepath.Dir(path), c.Backup.Path))
 		if err != nil {
-			return Config{}, err
+			return Config{}, errors.New("cannot resolve backup.path relative to the policy")
 		}
 	}
 	return c, nil

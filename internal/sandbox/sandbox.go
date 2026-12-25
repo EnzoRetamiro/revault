@@ -27,7 +27,7 @@ var startScript string
 var bootstrap string
 
 var validID = regexp.MustCompile("^[0-9a-f]{64}$")
-var ErrDependency = errors.New("Docker CLI, Linux engine or pinned PostgreSQL image unavailable")
+var ErrDependency = errors.New("required Docker CLI, Linux engine or pinned PostgreSQL image unavailable")
 var ErrCleanup = errors.New("could not confirm container removal")
 
 type Instance struct {

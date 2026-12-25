@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -37,6 +38,20 @@ func TestInitAndVerifyMissingFile(t *testing.T) {
 		t.Fatal(out.String(), diagnostics.String())
 	}
 }
+func TestPolicyDiagnosticsDoNotPrintInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "broken.yaml")
+	if err := os.WriteFile(path, []byte("backup:\n  path: backup.dump\n  confidential_field: private_value\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, diagnostics bytes.Buffer
+	if code := run(t.Context(), []string{"verify", "--config", path, "--format", "json"}, &out, &diagnostics); code != 2 {
+		t.Fatalf("exit %d", code)
+	}
+	if !bytes.Contains(out.Bytes(), []byte("line 3")) || bytes.Contains(out.Bytes(), []byte("confidential_field")) || bytes.Contains(out.Bytes(), []byte("private_value")) || diagnostics.Len() != 0 {
+		t.Fatalf("unexpected diagnostics: %s %s", out.String(), diagnostics.String())
+	}
+}
+
 func TestCLIUsage(t *testing.T) {
 	for _, tc := range []struct {
 		args []string

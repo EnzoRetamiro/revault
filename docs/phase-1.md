@@ -8,7 +8,7 @@ releases it before returning a report. There is no production connection option.
 ## Milestones
 
 1. Define a strict YAML contract. Reject unknown keys, invalid identifiers,
-   ambiguous durations and invalid business queries before creating a target.
+   ambiguous durations and unsupported query shapes before creating a target.
 2. Run an isolated PostgreSQL target, restore a custom dump, report stage
    durations, and prove that failures and cancellation release owned resources.
 3. Generate deterministic synthetic data and exercise the real CLI against

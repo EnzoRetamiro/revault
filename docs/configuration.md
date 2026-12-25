@@ -100,7 +100,9 @@ The query filter checks shape only. PostgreSQL evaluates queries under a
 separate reader login in a read-only repeatable-read transaction. False,
 null and an empty result fail the predicate. Multiple rows, multiple columns
 or a SQL error fail the check. Savepoints let later checks run after an
-ordinary query error. Review both SQL and archive provenance before running
+ordinary query error. The reader sets `row_security = off` so PostgreSQL
+rejects reads subject to row-level security without granting a policy bypass.
+Review both SQL and archive provenance before running
 a drill, as a `SELECT` can still invoke functions or consume resources.
 
 ## File constraints

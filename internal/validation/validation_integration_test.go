@@ -4,6 +4,7 @@ package validation
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,8 +30,19 @@ CREATE TABLE shop."order" (buyer int);
 CREATE TABLE shop.customer (id int PRIMARY KEY);
 INSERT INTO shop."order" VALUES (1), (2), (NULL);
 INSERT INTO shop.customer VALUES (1);
+CREATE TABLE shop.exceptions (id int);
+INSERT INTO shop.exceptions VALUES (1);
+ALTER TABLE shop.exceptions ENABLE ROW LEVEL SECURITY;
 CREATE VIEW shop.summary AS SELECT count(*) FROM shop."order";`); err != nil {
 		t.Fatal(err)
+	}
+
+	// With the default row security setting this query appears to pass,
+	// because the reader cannot see the exception. Fail closed instead.
+	const noExceptions = "SELECT NOT EXISTS (SELECT FROM shop.exceptions)"
+	visible, err := db.Validate(ctx, noExceptions+";")
+	if err != nil || strings.TrimSpace(visible) != "t" {
+		t.Fatalf("expected a row hidden by the default policy, got %q, %v", visible, err)
 	}
 
 	c := config.Defaults()
@@ -40,9 +52,11 @@ CREATE VIEW shop.summary AS SELECT count(*) FROM shop."order";`); err != nil {
 		{Name: "shop.order", MinRows: 3},
 		{Name: "shop.summary"},
 		{Name: "shop.missing"},
+		{Name: "shop.exceptions"},
 	}
 	c.Relations = policy().Relations
 	c.Checks = []config.Check{
+		{Name: "no_exceptions", SQL: noExceptions},
 		{Name: "empty", SQL: "SELECT true WHERE false"},
 		{Name: "unknown", SQL: "SELECT NULL::boolean"},
 		{Name: "text", SQL: "SELECT 'true'::text"},
@@ -73,7 +87,9 @@ CREATE VIEW shop.summary AS SELECT count(*) FROM shop."order";`); err != nil {
 		{"table shop.order", true, "rows=3 minimum=3"},
 		{"table shop.summary", false, "not an ordinary or partitioned table"},
 		{"table shop.missing", false, "table missing or unreadable"},
+		{"table shop.exceptions", false, "table missing or unreadable"},
 		{"relation shop.order.buyer -> shop.customer.id", false, "orphans=1"},
+		{"no_exceptions", false, "query failed"},
 		{"empty", false, "false"},
 		{"unknown", false, "false"},
 		{"text", false, "query failed"},

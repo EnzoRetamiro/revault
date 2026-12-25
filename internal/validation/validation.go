@@ -93,6 +93,7 @@ func Script(c config.Config) string {
 	b.WriteString(`BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL search_path = pg_catalog, public;
 SET LOCAL standard_conforming_strings = on;
+SET LOCAL row_security = off;
 SAVEPOINT probe;
 `)
 	for _, p := range plan(c) {

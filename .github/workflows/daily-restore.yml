@@ -1,0 +1,34 @@
+name: Daily restore drill
+
+on:
+  schedule:
+    - cron: '17 8 * * *'
+      timezone: Europe/Luxembourg
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/daily-restore.yml
+      - cmd/revault/restore_pair_test.go
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: Compare two PostgreSQL backups
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.x'
+      - name: Pull the pinned PostgreSQL image and Go dependencies
+        run: make setup
+      - name: Verify the original data and the one-cent discrepancy
+        run: |
+          REVAULT_SUMMARY="$GITHUB_STEP_SUMMARY" go test -tags integration -v -count=1 -timeout 5m -run '^TestRestorePair$' ./cmd/revault
+          test -s "$GITHUB_STEP_SUMMARY"

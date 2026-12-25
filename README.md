@@ -1,5 +1,7 @@
 # ReVault
 
+[![Daily restore drill](https://github.com/EnzoRetamiro/revault/actions/workflows/daily-restore.yml/badge.svg)](https://github.com/EnzoRetamiro/revault/actions/workflows/daily-restore.yml)
+
 **A PostgreSQL backup can restore cleanly and still contain the wrong order total.**
 
 ReVault is a Go CLI for running recovery drills against local PostgreSQL 17
@@ -24,8 +26,9 @@ the discrepancy.
 | CLI exit | 0 | 1 |
 
 The [fixture](internal/fixture/fixture.go) contains both the mutation and
-the reconciliation query. The [end-to-end test](cmd/revault/e2e_test.go)
-checks that this is the only failure in the second drill.
+the reconciliation query. The [daily drill](https://github.com/EnzoRetamiro/revault/actions/workflows/daily-restore.yml)
+recreates both backups and checks that only this result changes. Open a
+run to see its check counts, recovery times and cleanup results.
 
 ## Run both drills
 

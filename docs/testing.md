@@ -20,6 +20,26 @@ On Windows, run `.\scripts\setup.ps1`, then `go test ./...` and
 command for Linux race detection. A native Windows race build requires
 a suitable C compiler. Commands that start Docker require daemon access.
 
+## Daily restore drill
+
+[GitHub Actions](https://github.com/EnzoRetamiro/revault/actions/workflows/daily-restore.yml)
+is scheduled for 08:17 Luxembourg time. It also runs when the workflow or
+the paired test changes on `main`. Use **Run workflow** to trigger it manually.
+The job has read-only repository access. It uses synthetic data and writes
+the results to the run summary without committing generated files.
+
+After setup, reproduce the [paired test](../cmd/revault/restore_pair_test.go) locally.
+
+```sh
+go test -tags integration -v -count=1 -timeout 5m -run '^TestRestorePair$' ./cmd/revault
+```
+
+Each backup contains 1,000 orders. Both restores must succeed, and both
+containers must be removed. The original must pass all 16 checks. The
+altered backup must exit 1 with only `order_totals_match` failing. An
+unexpected pass also fails the job. See the [failure runbook](runbooks/failed-drill.md)
+if a result changes. Recovery timings vary across hosted runners.
+
 ## Scenario matrix
 
 Run `bin/revault demo --scenario NAME --orders 1000 --format json`. A failing

@@ -15,6 +15,8 @@ import (
 // Generate writes an exclusive synthetic archive into a caller-owned directory.
 // The source is always released before verification starts.
 func Generate(ctx context.Context, dir, scenario string, orders int, log *slog.Logger) (c config.Config, r Report) {
+	start := time.Now()
+	defer func() { r.Timings.Total = ms(time.Since(start)) }()
 	r = NewReport()
 	r.Scenario, r.Orders = scenario, orders
 	sql, err := fixture.SQL(orders, scenario)
@@ -27,7 +29,11 @@ func Generate(ctx context.Context, dir, scenario string, orders int, log *slog.L
 	source := sandbox.New()
 	r.ID = source.Token
 	log.Info("generating synthetic archive", "source_id", r.ID, "orders", orders, "scenario", scenario)
-	defer r.close(source)
+	defer func() {
+		cleanup := time.Now()
+		r.close(source)
+		r.Timings.Cleanup = measured(time.Since(cleanup))
+	}()
 	_, err = timed(ctx, c.Timeouts.Ready, func(ctx context.Context) error { return source.Start(ctx, scenario == "unavailable") })
 	if err != nil {
 		r.stageError("source", err)
@@ -55,6 +61,10 @@ func Generate(ctx context.Context, dir, scenario string, orders int, log *slog.L
 	}
 	if err != nil {
 		r.stageError("dump", err)
+		if os.Remove(c.Backup.Path) != nil {
+			r.Cleaned = "failed"
+			r.Fail(6, "cleanup", "fixture", "could not remove incomplete synthetic archive")
+		}
 		return
 	}
 	switch scenario {

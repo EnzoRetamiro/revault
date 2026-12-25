@@ -22,6 +22,12 @@ func TestIsolation(t *testing.T) {
 	if err := s.Start(ctx, false); err != nil {
 		t.Fatal(err)
 	}
+	// Even a matching label must not authorize deletion of another ID.
+	mismatch := *s
+	mismatch.id = strings.Repeat("0", 64)
+	if err := mismatch.Close(); err != ErrCleanup {
+		t.Fatalf("mismatched ownership: %v", err)
+	}
 	var out bytes.Buffer
 	if err := command(ctx, nil, &out, "inspect", "--format", "{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{len .HostConfig.PortBindings}} {{.Config.User}} {{range .Mounts}}{{.Type}} {{end}}", s.id); err != nil {
 		t.Fatal(err)
@@ -46,5 +52,22 @@ func TestIsolation(t *testing.T) {
 	}
 	if err := command(ctx, nil, nil, "container", "inspect", s.id); err == nil {
 		t.Error("owned container leaked")
+	}
+}
+
+func TestAmbiguousCreateFailsClosed(t *testing.T) {
+	s := New()
+	var endpoint bytes.Buffer
+	if err := command(t.Context(), nil, &endpoint, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"); err != nil {
+		t.Fatal(err)
+	}
+	s.endpoint = strings.TrimSpace(endpoint.String())
+	if !localEndpoint(s.endpoint) {
+		t.Fatal("local Docker required")
+	}
+	s.attempted = true
+	s.uncertain = true
+	if err := s.Close(); err != ErrCleanup {
+		t.Fatalf("ambiguous create: %v", err)
 	}
 }

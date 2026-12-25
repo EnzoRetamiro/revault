@@ -33,7 +33,9 @@ var ErrCleanup = errors.New("could not confirm container removal")
 type Instance struct {
 	Token     string
 	id        string
+	endpoint  string
 	attempted bool
+	uncertain bool
 }
 
 func New() *Instance {
@@ -57,17 +59,41 @@ func command(ctx context.Context, input io.Reader, output io.Writer, args ...str
 	return nil
 }
 
+func localEndpoint(endpoint string) bool {
+	return strings.HasPrefix(endpoint, "unix:///") || strings.HasPrefix(endpoint, "npipe:////./pipe/")
+}
+
+func (s *Instance) docker(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
+	return command(ctx, input, output, append([]string{"--host", s.endpoint}, args...)...)
+}
+
 func (s *Instance) Start(ctx context.Context, missingImage bool) error {
+	// Pin the local endpoint for cleanup even if the active context changes.
+	var endpoint bytes.Buffer
+	if err := command(ctx, nil, &endpoint, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"); err != nil {
+		return ErrDependency
+	}
+	s.endpoint = strings.TrimSpace(endpoint.String())
+	if !localEndpoint(s.endpoint) {
+		return ErrDependency
+	}
 	image := Image
 	if missingImage {
 		image = "revault-missing-" + s.Token + ":absent"
 	}
-	if err := command(ctx, nil, nil, "image", "inspect", "--format", "{{.Id}}", image); err != nil {
+	if err := s.docker(ctx, nil, nil, "image", "inspect", "--format", "{{.Id}}", image); err != nil {
 		return ErrDependency
 	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	// The daemon can commit a create after the client exits. Allow the
+	// request to settle before reconciling its label, even on cancellation.
+	createCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	var out bytes.Buffer
 	s.attempted = true
-	err := command(ctx, nil, &out, "create", "--pull=never", "--network=none",
+	err := s.docker(createCtx, nil, &out, "create", "--pull=never", "--network=none",
 		"--label", Label+"="+s.Token, "--name", "revault-"+s.Token,
 		"--user=postgres", "--cap-drop=ALL", "--security-opt=no-new-privileges",
 		"--pids-limit=128", "--memory=4g", "--cpus=2", "--read-only", "--log-driver=none",
@@ -76,13 +102,15 @@ func (s *Instance) Start(ctx context.Context, missingImage bool) error {
 		"--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=32m,uid=999,gid=999,mode=0700",
 		"--env=PGPASSFILE=/tmp/pgpass", "--entrypoint=/bin/sh", image, "-ec", startScript)
 	if err != nil {
+		s.uncertain = createCtx.Err() != nil
 		return err
 	}
 	s.id = strings.TrimSpace(out.String())
 	if !validID.MatchString(s.id) {
+		s.uncertain = true
 		return errors.New("invalid container ID")
 	}
-	if err = command(ctx, nil, nil, "start", s.id); err != nil {
+	if err = s.docker(ctx, nil, nil, "start", s.id); err != nil {
 		return err
 	}
 	// Probe the final server, not a transient entrypoint initialization server.
@@ -101,25 +129,35 @@ func (s *Instance) Close() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	var ids bytes.Buffer
-	if err := command(ctx, nil, &ids, "ps", "--all", "--quiet", "--no-trunc", "--filter", "label="+Label+"="+s.Token); err != nil {
-		return ErrCleanup
-	}
-	id := strings.TrimSpace(ids.String())
-	if id == "" {
-		return nil
+	var id string
+	for attempt := 0; attempt < 3; attempt++ {
+		var ids bytes.Buffer
+		if err := s.docker(ctx, nil, &ids, "ps", "--all", "--quiet", "--no-trunc", "--filter", "label="+Label+"="+s.Token); err == nil {
+			id = strings.TrimSpace(ids.String())
+			if id != "" {
+				break
+			}
+			if !s.uncertain {
+				return nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ErrCleanup
+		case <-time.After(250 * time.Millisecond):
+		}
 	}
 	if !validID.MatchString(id) || (validID.MatchString(s.id) && id != s.id) {
 		return ErrCleanup
 	}
-	if err := command(ctx, nil, nil, "rm", "--force", "--volumes", id); err != nil {
+	if err := s.docker(ctx, nil, nil, "rm", "--force", "--volumes", id); err != nil {
 		return ErrCleanup
 	}
 	return nil
 }
 
 func (s *Instance) run(ctx context.Context, in io.Reader, out io.Writer, args ...string) error {
-	return command(ctx, in, out, append([]string{"exec", "-i", s.id}, args...)...)
+	return s.docker(ctx, in, out, append([]string{"exec", "-i", s.id}, args...)...)
 }
 
 func (s *Instance) psql(ctx context.Context, role, db, sql string, out io.Writer) error {

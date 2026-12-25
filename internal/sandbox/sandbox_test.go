@@ -23,3 +23,15 @@ func TestUnusedInstanceIsInert(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+func TestLocalEndpoints(t *testing.T) {
+	for _, address := range []string{"unix:///var/run/docker.sock", "npipe:////./pipe/dockerDesktopLinuxEngine"} {
+		if !localEndpoint(address) {
+			t.Errorf("rejected local address %q", address)
+		}
+	}
+	for _, address := range []string{"tcp://localhost:2375", "ssh://remote", "npipe:////remote/pipe/docker", ""} {
+		if localEndpoint(address) {
+			t.Errorf("accepted remote or empty address %q", address)
+		}
+	}
+}

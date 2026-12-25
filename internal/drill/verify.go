@@ -44,7 +44,7 @@ func (r *Report) close(s *sandbox.Instance) {
 	if err := s.Close(); err != nil {
 		r.Cleaned = "failed"
 		r.Fail(6, "cleanup", "cleanup", "inspect Docker label "+sandbox.Label+"="+s.Token+" before removing the container")
-	} else {
+	} else if r.Cleaned != "failed" {
 		r.Cleaned = "ok"
 	}
 }
@@ -122,15 +122,13 @@ func Verify(ctx context.Context, c config.Config, scenario string, log *slog.Log
 	r.Restored = true
 
 	log.Info("validating database")
+	var checks []validation.Result
 	r.Timings.Validation, err = timed(ctx, c.Timeouts.Validation, func(ctx context.Context) error {
 		out, err := s.Validate(ctx, validation.Script(c))
 		if err != nil {
 			return err
 		}
-		checks, err := validation.Parse(c, out)
-		if err == nil {
-			r.Checks = checks
-		}
+		checks, err = validation.Parse(c, out)
 		return err
 	})
 	if err != nil {
@@ -138,6 +136,7 @@ func Verify(ctx context.Context, c config.Config, scenario string, log *slog.Log
 		return
 	}
 	elapsed := time.Since(recovery)
+	r.Checks = checks
 	r.Timings.Recovery = measured(elapsed)
 	for _, check := range r.Checks {
 		if check.Passed {

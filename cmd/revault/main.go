@@ -17,6 +17,7 @@ import (
 
 	"github.com/EnzoRetamiro/revault/internal/config"
 	"github.com/EnzoRetamiro/revault/internal/drill"
+	"github.com/EnzoRetamiro/revault/internal/fixture"
 	"github.com/EnzoRetamiro/revault/internal/sandbox"
 )
 
@@ -78,7 +79,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 		return 2
 	}
-	if f.NArg() != 0 || (format != "" && format != "json" && format != "text") {
+	if f.NArg() != 0 || ((cmd == "verify" || cmd == "demo") && format != "json" && format != "text") {
 		fmt.Fprintln(errOut, "unexpected argument or invalid output format")
 		return 2
 	}
@@ -109,7 +110,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(out, "Created", path, "with an accessibility check. Add data checks before relying on this policy.")
 		return 0
 	case "generate":
-		if orders < 1 || orders > 1_000_000 {
+		if orders < 1 || orders > fixture.MaxOrders {
 			fmt.Fprintln(errOut, "orders must be between 1 and 1000000")
 			return 2
 		}
@@ -119,6 +120,8 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 		c, result := drill.Generate(ctx, dir, "healthy", orders, log)
 		if result.ExitCode != 0 {
+			// Remove only the new directory, and only if it is still empty.
+			_ = os.Remove(dir)
 			result.Print(errOut)
 			return result.ExitCode
 		}

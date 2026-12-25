@@ -23,10 +23,12 @@ a suitable C compiler. Commands that start Docker require daemon access.
 ## Daily restore drill
 
 [GitHub Actions](https://github.com/EnzoRetamiro/revault/actions/workflows/daily-restore.yml)
-is scheduled for 08:17 Luxembourg time. It also runs when the workflow or
-the paired test changes on `main`. Use **Run workflow** to trigger it manually.
-The job has read-only repository access. It uses synthetic data and writes
-the results to the run summary without committing generated files.
+is scheduled for 08:17 Luxembourg time. It also runs when the workflow,
+the paired test or the history script changes on `main`. Use **Run workflow**
+to trigger it manually. The restore job uses read-only repository access.
+A separate job on the original repository's `main` branch uses the built-in
+GitHub token to commit the first daily result to the [restore history](restore-history.md).
+The history includes failed jobs. Later runs on the same day remain in Actions.
 
 After setup, reproduce the [paired test](../cmd/revault/restore_pair_test.go) locally.
 

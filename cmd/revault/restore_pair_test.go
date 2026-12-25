@@ -65,4 +65,10 @@ func TestRestorePair(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if path := os.Getenv("REVAULT_OUTPUT"); path != "" {
+		times := fmt.Sprintf("healthy=%.2f\naltered=%.2f\n", *original.Timings.Recovery/1000, *altered.Timings.Recovery/1000)
+		if err := os.WriteFile(path, []byte(times), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

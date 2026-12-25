@@ -27,8 +27,9 @@ the discrepancy.
 
 The [fixture](internal/fixture/fixture.go) contains both the mutation and
 the reconciliation query. The [daily drill](https://github.com/EnzoRetamiro/revault/actions/workflows/daily-restore.yml)
-recreates both backups and checks that only this result changes. Open a
-run to see its check counts, recovery times and cleanup results.
+recreates both backups and checks that only this result changes. The
+[restore history](docs/restore-history.md) links each day's measurements
+to the tested revision and run summary.
 
 ## Run both drills
 

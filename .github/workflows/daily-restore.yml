@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/daily-restore.yml
       - cmd/revault/restore_pair_test.go
+      - scripts/record-drill.sh
 
 permissions:
   contents: read
@@ -19,6 +20,9 @@ jobs:
     name: Compare two PostgreSQL backups
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      healthy: ${{ steps.pair.outputs.healthy }}
+      altered: ${{ steps.pair.outputs.altered }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -29,6 +33,47 @@ jobs:
       - name: Pull the pinned PostgreSQL image and Go dependencies
         run: make setup
       - name: Verify the original data and the one-cent discrepancy
+        id: pair
         run: |
-          REVAULT_SUMMARY="$GITHUB_STEP_SUMMARY" go test -tags integration -v -count=1 -timeout 5m -run '^TestRestorePair$' ./cmd/revault
+          export REVAULT_SUMMARY="$GITHUB_STEP_SUMMARY" REVAULT_OUTPUT="$GITHUB_OUTPUT"
+          go test -tags integration -v -count=1 -timeout 5m -run '^TestRestorePair$' ./cmd/revault
           test -s "$GITHUB_STEP_SUMMARY"
+
+  history:
+    name: Publish one daily result
+    needs: restore
+    if: >-
+      !cancelled() && github.repository == 'EnzoRetamiro/revault' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.restore.result == 'success' || needs.restore.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency: revault-restore-history
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - name: Record the first result of the day in Luxembourg
+        env:
+          RESULT: ${{ needs.restore.result }}
+          HEALTHY: ${{ needs.restore.outputs.healthy }}
+          ALTERED: ${{ needs.restore.outputs.altered }}
+          GIT_AUTHOR_NAME: Enzo Retamiro
+          GIT_AUTHOR_EMAIL: 199618260+EnzoRetamiro@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          TZ: Europe/Luxembourg
+        run: |
+          set -euo pipefail
+          day=$(date +%F)
+          bash scripts/record-drill.sh "$day"
+          git add -- docs/restore-history.md
+          if git diff --cached --quiet; then
+            echo "Already recorded $day."
+            exit 0
+          fi
+          git commit -m "Record PostgreSQL restore drill for $day (automated)" \
+            -m "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          git push origin HEAD:main

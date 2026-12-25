@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Added a daily GitHub Actions drill comparing two synthetic PostgreSQL
-  restores and reporting the expected one-cent discrepancy.
+  restores and recording results in a rolling 30-entry history.
 - Added local registration and verification of PostgreSQL 17 custom archives.
 - Added disposable Linux containers, bounded stages, ownership checks and
   independent cleanup after cancellation.

@@ -1,0 +1,15 @@
+/bin/
+/revault
+/revault.exe
+/revault.yaml
+*.dump
+*.backup
+*.sql.gz
+*.test
+*.out
+/results/
+/coverage/
+.env
+.idea/
+.vscode/
+.DS_Store
